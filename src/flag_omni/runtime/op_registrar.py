@@ -19,6 +19,14 @@ from importlib import import_module
 
 from .capabilities import is_nvidia_sm90
 
+_SHARED_OPERATORS = {
+    "ada_rms_norm",
+    "adaln_single",
+    "adaln_zero",
+    "causal_mix_ffn",
+    "film_conditioning_1d",
+}
+
 _OPERATORS = {
     "full_attention": ("lightx2v.ops.full_attention", "full_attention"),
     "ranked_moe": ("lightx2v.ops.ranked_moe", "ranked_moe"),
@@ -43,6 +51,25 @@ _OPERATORS = {
 }
 
 
+def all_shared_ops():
+    return sorted(_SHARED_OPERATORS)
+
+
+def _check_shared(name, device, tier):
+    if name not in _SHARED_OPERATORS:
+        raise ValueError(f"Unknown shared operator: {name}")
+    if tier not in ("auto", "baseline"):
+        raise ValueError("Shared operators support only the auto and baseline tiers")
+    if device is not None and device.type not in ("cuda", "musa"):
+        raise NotImplementedError("Shared operators require CUDA or MUSA")
+
+
+def get_shared_op(name, *, device=None, tier=None):
+    """Look up a public function without importing model adapters or Triton."""
+    _check_shared(name, device, "baseline" if tier is None else tier)
+    return _load(f"ops.{name}", name)
+
+
 def all_registered_ops():
     return sorted(_OPERATORS)
 
@@ -59,6 +86,9 @@ def resolve_kernel(name, *, device=None, tier="baseline"):
     VAE fusions currently share their ordinary-Triton implementation across all
     feature budgets. This is reuse, not an unmeasured vendor optimization.
     """
+    if name in _SHARED_OPERATORS:
+        _check_shared(name, device, tier)
+        return _load(f"ops.{name}", "_impl")
     if name not in _OPERATORS:
         raise ValueError(f"Unknown LightX2V operator: {name}")
     if tier not in ("auto", "baseline", "tle", "sm90"):

@@ -42,6 +42,26 @@ ops:
     sources:
       - https://github.com/CherryLemon/FlagGems-lightx2v/pull/1
       - https://github.com/flagos-ai/FlagGems/pull/8459
+  - id: ada_rms_norm
+    from: [shared]
+    contract: FP32 RMS reduction with precomputed modulation or a three-way linear condition projection
+    tiers: [baseline, auto]
+  - id: adaln_single
+    from: [shared]
+    contract: Shared six-way projection plus per-layer table with dtype promotion, returning modulated LayerNorm and gate
+    tiers: [baseline, auto]
+  - id: adaln_zero
+    from: [shared]
+    contract: SiLU projection or preprojected six-way condition, modulated LayerNorm and residual parameters
+    tiers: [baseline, auto]
+  - id: causal_mix_ffn
+    from: [shared]
+    contract: Spatial gated FFN with frame-causal temporal convolution by default and optional explicit chunks
+    tiers: [baseline, auto]
+  - id: film_conditioning_1d
+    from: [shared]
+    contract: Channel-wise BCT modulation with packed or separate coefficients or Mish plus linear projection
+    tiers: [baseline, auto]
   - id: full_attention
     from: [lightx2v]
     contract: Noncausal BF16 THD GQA with FP32 log-sum-exp, optional head sinks and zero tails

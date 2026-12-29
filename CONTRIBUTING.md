@@ -23,7 +23,11 @@ relevant documentation alongside user-facing behavior.
 
 ## Implement and validate
 
-Place generic Triton operators under `src/flag_omni/<framework>/ops/`,
+Place shared operators in `src/flag_omni/ops/`, with accuracy tests in
+`tests/ops/` and performance benchmarks in `benchmark/ops/`. Mark them
+with `from: [shared]` in `conf/operators.yaml`.
+
+Place framework-specific Triton operators under `src/flag_omni/<framework>/ops/`,
 hardware-specific implementations under
 `src/flag_omni/runtime/backend/_<vendor>/<framework>/`. Architecture-specific
 implementations belong below the framework directory (for example,

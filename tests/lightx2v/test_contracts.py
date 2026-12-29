@@ -119,6 +119,7 @@ def test_registry_uses_target_framework_schema():
 
     registry = Path(__file__).resolve().parents[2] / "conf" / "operators.yaml"
     entries = yaml.safe_load(registry.read_text())["ops"]
+    entries = [entry for entry in entries if "lightx2v" in entry["from"]]
     assert sorted(entry["id"] for entry in entries) == ops.all_registered_ops()
     assert all(entry["from"] == ["lightx2v"] for entry in entries)
 
