@@ -12,6 +12,11 @@ For generation framework developers, FlagOmni aims to provide Triton implementat
 
 The project is under active development: documentation and component implementations are added incrementally, and component and hardware compatibility have not been fully validated.
 
+## Shared operators
+
+Use `from flag_omni import ops` for adaptive RMSNorm, AdaLN-Zero, AdaLN-Single, 1D FiLM and chunk-causal Mix-FFN.
+See [conditioning and chunk-causal Mix-FFN](docs/conditioning.md) for inputs, weight layouts and benchmarks.
+
 ## Available LightX2V operators
 
 `flag_omni.lightx2v` exposes normalization, packed SwiGLU, Q/K norm+RoPE,
@@ -79,6 +84,7 @@ FlagOmni is developed in collaboration with operator libraries, compilers, and i
 ```text
 FlagOmni/
 ├── src/flag_omni/
+│   ├── ops/                        # Shared operators
 │   ├── lightx2v/                   # LightX2V generic Triton operators (norm, activation, fusion …)
 │   │   └── ops/                    # Portable operator implementations
 │   ├── runtime/
@@ -90,8 +96,10 @@ FlagOmni/
 │   ├── testing/                    # Shared test utilities and fixtures
 │   └── utils/                      # Device detection, config loading, type helpers
 ├── tests/
+│   ├── ops/                        # Shared references, contract and accuracy tests
 │   └── lightx2v/                   # Contract and numerical tests
 ├── benchmark/
+│   ├── ops/                        # Shared operator benchmarks
 │   └── lightx2v/                   # Latency and throughput benchmarks
 ├── conf/
 │   └── operators.yaml              # Operator registry metadata
@@ -103,7 +111,7 @@ FlagOmni/
 └── pyproject.toml
 ```
 
-Generic operators live in `src/flag_omni/<framework>/ops/`, hardware specializations in `runtime/backend/_<vendor>/<framework>/`. Each framework and hardware backend stays fully isolated.
+Shared operators live in `src/flag_omni/ops/` and use `from: [shared]` in `conf/operators.yaml`. Framework-specific operators live in `src/flag_omni/<framework>/ops/` and hardware specializations in `runtime/backend/_<vendor>/<framework>/`.
 
 ### Adding a New Framework
 

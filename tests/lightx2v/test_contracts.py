@@ -122,7 +122,7 @@ def test_registry_uses_target_framework_schema():
     h3_entries = {
         entry["id"]: entry
         for entry in entries
-        if not entry["id"].startswith("sage_attention")
+        if "lightx2v" in entry["from"] and not entry["id"].startswith("sage_attention")
     }
     assert set(h3_entries) == {
         name

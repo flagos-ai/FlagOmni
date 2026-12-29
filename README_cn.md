@@ -12,6 +12,11 @@ FlagOmni 是一个使用 [Triton](https://github.com/triton-lang/triton) 实现�
 
 本项目正在积极开发中：文档和组件实现会持续增加，组件和硬件兼容性尚未完全验证。
 
+## 公共算子
+
+通过 `from flag_omni import ops` 使用自适应 RMSNorm、AdaLN-Zero、AdaLN-Single、1D FiLM 和分块因果 Mix-FFN。
+输入形状、权重布局及测试命令见[条件调制与时空前馈算子](docs/conditioning.md)。
+
 ## 已提供的 LightX2V 算子
 
 通用算子接口位于 `flag_omni.lightx2v`，模型策略与框架接线属于 `lightx2v-plugin-FL`。
@@ -60,6 +65,7 @@ FlagOmni 与 FlagOS 生态中的算子库、编译器和推理框架协作开发
 ```text
 FlagOmni/
 ├── src/flag_omni/
+│   ├── ops/                        # 跨框架公共算子
 │   ├── lightx2v/                   # LightX2V 通用 Triton 算子（归一化、激活、融合…）
 │   │   └── ops/                    # Portable operator implementations
 │   ├── runtime/
@@ -71,8 +77,10 @@ FlagOmni/
 │   ├── testing/                    # 共享测试工具与 fixture
 │   └── utils/                      # 设备检测、配置加载、类型转换
 ├── tests/
+│   ├── ops/                        # 公共算子参考实现、接口与精度测试
 │   └── lightx2v/                   # 合约测试与数值测试
 ├── benchmark/
+│   ├── ops/                        # 公共算子性能测试
 │   └── lightx2v/                   # 时延与吞吐量基准
 ├── conf/
 │   └── operators.yaml              # 算子注册表元数据
@@ -84,7 +92,7 @@ FlagOmni/
 └── pyproject.toml
 ```
 
-通用算子放在 `src/flag_omni/<框架>/`，硬件特化放在 `runtime/backend/_<厂商>/<框架>/`，各框架与各硬件后端的代码完全隔离。
+公共算子放在 `src/flag_omni/ops/`，在 `conf/operators.yaml` 中用 `from: [shared]` 标记。框架专用算子放在 `src/flag_omni/<框架>/ops/`，硬件特化放在 `runtime/backend/_<厂商>/<框架>/`。
 
 ### 新增框架
 
