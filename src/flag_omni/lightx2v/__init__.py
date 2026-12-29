@@ -23,10 +23,19 @@ from .ops.api import (
     rotary_tables,
     scaled_residual,
 )
+from .ops.full_attention import full_attention
+from .ops.mhc import mhc_pre_norm, mhc_residual_mix
+from .ops.ranked_moe import ranked_moe, ranked_moe_route, ranked_moe_workspace_bytes
 
 __all__ = [
     "all_registered_ops",
     "get_op",
+    "full_attention",
+    "ranked_moe",
+    "ranked_moe_route",
+    "ranked_moe_workspace_bytes",
+    "mhc_pre_norm",
+    "mhc_residual_mix",
     "reference_blend",
     "rms_norm",
     "rotary_tables",

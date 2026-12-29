@@ -42,3 +42,21 @@ ops:
     sources:
       - https://github.com/CherryLemon/FlagGems-lightx2v/pull/1
       - https://github.com/flagos-ai/FlagGems/pull/8459
+  - id: full_attention
+    from: [lightx2v]
+    contract: Noncausal BF16 THD GQA with FP32 log-sum-exp, optional head sinks and zero tails
+  - id: ranked_moe
+    from: [lightx2v]
+    contract: BF16 local multi-head experts with FP32 routing and interleaved SwiGLU
+  - id: ranked_moe_route
+    from: [lightx2v]
+    contract: FP32 biased top-k selection with unbiased routing probabilities
+  - id: ranked_moe_workspace_bytes
+    from: [lightx2v]
+    contract: Workspace estimate for one local ranked expert chunk
+  - id: mhc_pre_norm
+    from: [lightx2v]
+    contract: BF16 stream gating and RMS normalization with disjoint FP32 gates
+  - id: mhc_residual_mix
+    from: [lightx2v]
+    contract: Token-local FP32 Sinkhorn and residual mixing with fresh BF16 storage
