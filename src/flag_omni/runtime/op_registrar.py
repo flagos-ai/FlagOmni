@@ -28,6 +28,15 @@ _SHARED_OPERATORS = {
 }
 
 _OPERATORS = {
+    "full_attention": ("lightx2v.ops.full_attention", "full_attention"),
+    "ranked_moe": ("lightx2v.ops.ranked_moe", "ranked_moe"),
+    "ranked_moe_route": ("lightx2v.ops.ranked_moe", "ranked_moe_route"),
+    "ranked_moe_workspace_bytes": (
+        "lightx2v.ops.ranked_moe",
+        "ranked_moe_workspace_bytes",
+    ),
+    "mhc_pre_norm": ("lightx2v.ops.mhc_kernels", "pre_norm"),
+    "mhc_residual_mix": ("lightx2v.ops.mhc_kernels", "residual_mix"),
     "sage_attention": ("lightx2v.ops.sage_attention.api", "sage_attention"),
     "rotary_tables": (
         "runtime.backend._nvidia.lightx2v.hopper.rotary_tables",
@@ -84,10 +93,17 @@ def resolve_kernel(name, *, device=None, tier="baseline"):
         raise ValueError(f"Unknown LightX2V operator: {name}")
     if tier not in ("auto", "baseline", "tle", "sm90"):
         raise ValueError("tier must be auto, baseline, tle, or sm90")
+    if name in ("mhc_pre_norm", "mhc_residual_mix") and tier not in (
+        "baseline",
+        "auto",
+    ):
+        raise ValueError("Only the portable mHC tier is available")
     if device is None:
         if tier != "baseline":
             raise ValueError("A device is required for capability-based selection")
-    elif device.type not in ("cuda", "musa"):
+    elif device.type not in ("cuda", "musa") and not (
+        device.type == "privateuseone" and name in ("mhc_pre_norm", "mhc_residual_mix")
+    ):
         raise NotImplementedError("LightX2V kernels require a CUDA or MUSA device")
     if name == "rotary_tables" and not is_nvidia_sm90(device):
         raise NotImplementedError(
@@ -122,6 +138,23 @@ def get_op(name, *, device=None, tier=None):
 
     if name not in _OPERATORS:
         raise ValueError(f"Unknown LightX2V operator: {name}")
+    if name in (
+        "full_attention",
+        "ranked_moe",
+        "ranked_moe_route",
+        "ranked_moe_workspace_bytes",
+    ):
+        if (
+            name in ("full_attention", "ranked_moe")
+            and device is not None
+            and device.type not in ("cuda", "musa", "privateuseone")
+        ):
+            raise NotImplementedError(f"{name} requires CUDA or MUSA")
+        if tier is not None:
+            raise ValueError(f"{name} does not accept a kernel tier")
+        from .. import lightx2v
+
+        return getattr(lightx2v, name)
     if name.startswith("sage_attention"):
         if tier is not None:
             raise ValueError(
@@ -130,6 +163,14 @@ def get_op(name, *, device=None, tier=None):
             )
         if device is not None and device.type not in ("cuda", "musa"):
             raise NotImplementedError("SageAttention requires CUDA or MUSA")
+        from .. import lightx2v
+
+        return getattr(lightx2v, name)
+    if name in ("mhc_pre_norm", "mhc_residual_mix"):
+        if tier not in (None, "auto", "baseline"):
+            raise ValueError("Only the portable mHC tier is available")
+        if device is not None and device.type not in ("cuda", "musa", "privateuseone"):
+            raise NotImplementedError("mHC requires CUDA or MUSA")
         from .. import lightx2v
 
         return getattr(lightx2v, name)

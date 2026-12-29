@@ -27,6 +27,21 @@ MP31 已有优化核通过同一入口的通用 `quantization` 元数据接收�
 [英文 README](README.md#available-lightx2v-operators)。不支持的组合在计算前报错，
 不静默降精度，不在执行失败后更换实现重试。
 
+### 全注意力、专家路由与超连接
+
+通过 `flag_omni.lightx2v` 或 `get_op(name)` 调用。所有计算局限于单设备，通信组、权重映射、切块和显存预算由调用方管理。
+
+| 入口 | 数据契约 | 后端 |
+| --- | --- | --- |
+| `full_attention` | BF16 THD 非因果 GQA，按 Q 和 KV 有效前缀计算。用 FP32 自然对数 LSE 和逐头 sink 对 BF16 输出加权，尾部补零 | Hopper FA3 或 MUSA MATE varlen |
+| `ranked_moe_route` | FP32 路由，偏置仅影响选择。返回 [H,T,K] 的 INT32 专家编号与无偏 FP32 权重 | PyTorch，含 CPU |
+| `ranked_moe` | BF16 交错 gate/up 权重、截断 SwiGLU 和 down 投影 | 通用 Triton 或 MP31 MATE |
+| `ranked_moe_workspace_bytes` | 单块临时显存估计，不含输入输出、分配器开销与厂商内部空间 | 主机 |
+| `mhc_pre_norm` | BF16 多流输入、FP32 投影和归一化权重、设备侧模态编号，三个输出各自独立 | 通用 Triton |
+| `mhc_residual_mix` | 逐 token Sinkhorn 混合，BF16 系数、FP32 累积，即使传入 `inplace=True` 也返回独立存储 | 通用 Triton |
+
+Hopper 需要能返回 LSE 的 `flash_attn_interface.flash_attn_func`。MUSA 需要 MATE varlen，分组专家要求支持逐行归属的 `mate.deep_gemm.m_grouped_bf16_gemm_nt_contiguous`。MUSA 路径仍待实机验证。图捕获前须预热并固定元数据和输入地址。参见[测试和基准命令](README.md#dense-attention-ranked-experts-and-hyper-connections)。
+
 ## 安装
 
 ```bash

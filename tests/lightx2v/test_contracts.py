@@ -119,17 +119,31 @@ def test_registry_uses_target_framework_schema():
 
     registry = Path(__file__).resolve().parents[2] / "conf" / "operators.yaml"
     entries = yaml.safe_load(registry.read_text())["ops"]
-    h3_entries = {
-        entry["id"]: entry
-        for entry in entries
-        if "lightx2v" in entry["from"] and not entry["id"].startswith("sage_attention")
-    }
-    assert set(h3_entries) == {
-        name
-        for name in ops.all_registered_ops()
-        if not name.startswith("sage_attention")
-    }
-    assert all(entry["from"] == ["lightx2v"] for entry in h3_entries.values())
+    entries = [entry for entry in entries if "lightx2v" in entry["from"]]
+    assert sorted(entry["id"] for entry in entries) == ops.all_registered_ops()
+    assert all(entry["from"] == ["lightx2v"] for entry in entries)
+
+
+@pytest.mark.parametrize(
+    "name",
+    (
+        "full_attention",
+        "ranked_moe",
+        "ranked_moe_route",
+        "ranked_moe_workspace_bytes",
+        "mhc_pre_norm",
+        "mhc_residual_mix",
+    ),
+)
+def test_public_contract_lookup(name):
+    assert ops.get_op(name) is getattr(ops, name)
+    with pytest.raises(ValueError, match="tier"):
+        ops.get_op(name, tier="tle")
+    if name in ("ranked_moe_route", "ranked_moe_workspace_bytes"):
+        assert callable(ops.get_op(name, device=torch.device("cpu")))
+    else:
+        with pytest.raises(NotImplementedError):
+            ops.get_op(name, device=torch.device("cpu"))
 
 
 @pytest.mark.parametrize("name", ["sage_attention"])

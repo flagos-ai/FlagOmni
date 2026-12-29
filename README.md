@@ -46,6 +46,37 @@ values in place, and do not share it concurrently between streams. Output storag
 is reused; clone retained results. `return_fp32=True` also returns the same-call
 FP32 output for diagnostic checks. No global tensor cache is used.
 
+### Dense attention, ranked experts and hyper-connections
+
+Import these functions from `flag_omni.lightx2v` or use `get_op(name)`. They
+operate on one device and do not create process groups or retain input tensors.
+
+| API | Contract | Provider |
+| --- | --- | --- |
+| `full_attention(q, k, v, *, sinks=None, q_used=None, kv_used=None, scale=None)` | BF16 [tokens, heads, dim], noncausal GQA. Valid lengths select prefixes. FP32 natural-log LSE gates the BF16 output against one sink per head. Query padding is zero. | Hopper FlashAttention 3 or MUSA MATE varlen |
+| `ranked_moe_route` | BF16 [T,H,D] tokens, FP32 [H,E,D] gate and [H,E] selection bias. Returns INT32 IDs and unbiased FP32 weights [H,T,K]. | PyTorch, including CPU |
+| `ranked_moe` | Local BF16 interleaved [H*E,2I,D] gate/up and [H*E,D,I] down projections with clipped SwiGLU. | Portable Triton (`flagtree`) or MP31 MATE (`mate_grouped`) |
+| `ranked_moe_workspace_bytes` | Estimate for one chunk, excluding input/output, allocator overhead and vendor scratch. | Host only |
+| `mhc_pre_norm` | BF16 [T,S,D] streams, FP32 projection, shared bias and norm weights, device modality IDs. Independent BF16 normalized output and FP32 gates. | Portable Triton |
+| `mhc_residual_mix` | Token-local Sinkhorn mixing with BF16 coefficients, FP32 accumulation and fresh output even with `inplace=True`. | Portable Triton |
+
+Install the matching accelerator runtime first. Hopper needs
+`flash_attn_interface.flash_attn_func` with LSE output. MUSA requires
+`mate.mha_interface.flash_attn_varlen_func` and, for grouped experts,
+`mate.deep_gemm.m_grouped_bf16_gemm_nt_contiguous` with per-token owners.
+MATE support is experimental. Graph capture requires stable input buffers,
+provider warmup and fixed host metadata. The caller controls chunk sizes,
+stream ordering, routing policy and memory admission.
+
+```bash
+python -m pytest -q tests/lightx2v/test_{full_attention,ranked_moe,mhc}.py --accelerator-device cuda:0 --require-accelerator
+python -m pytest -s benchmark/lightx2v/test_{full_attention,ranked_moe,mhc}.py --accelerator-device cuda:0 --require-accelerator
+```
+
+Use `musa:0` on a compatible MUSA system. The expert benchmark includes
+routing and sorting and compares with an eager per-expert PyTorch loop.
+It does not measure distributed dispatch, shared experts or model latency.
+
 ## Installation
 
 ```bash
