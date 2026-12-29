@@ -48,7 +48,11 @@ def _gold(q, k, v, sinks, nq, nk, scale):
     lse = score.logsumexp(-1)
     if sinks is not None:
         column = sinks.cpu().double().view(-1, 1, 1).expand(-1, nq, 1)
-        score = torch.cat((score, column), dim=-1)
+        # A single +inf sink has probability one. Softmax would subtract
+        # inf from itself, so represent its limiting row as [-inf, ..., 0].
+        dominant = torch.isposinf(column)
+        score = score.masked_fill(dominant, -torch.inf)
+        score = torch.cat((score, column.masked_fill(dominant, 0.0)), dim=-1)
     gold[:nq] = (score.softmax(-1)[..., :nk] @ v).transpose(0, 1)
     return gold, lse.T
 
@@ -181,6 +185,16 @@ def test_full_attention_against_gold(
         assert (
             tensor.untyped_storage().data_ptr() != actual.untyped_storage().data_ptr()
         )
+
+
+def test_gold_sink_limits_on_cpu():
+    q, k, v = _tensors("cpu")
+    sinks = torch.tensor([float("-inf"), float("inf")] * 4)
+    gold, _ = _gold(q, k, v, sinks, len(q), len(k), 128**-0.5)
+    plain, _ = _gold(q, k, v, None, len(q), len(k), 128**-0.5)
+    assert torch.isfinite(gold).all()
+    assert gold[:, 1::2].count_nonzero() == 0
+    torch.testing.assert_close(gold[:, ::2], plain[:, ::2])
 
 
 def test_empty_queries_and_sink_limits(accelerator):
